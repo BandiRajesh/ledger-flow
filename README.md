@@ -45,7 +45,8 @@ Amounts are positive USD values, maximum 16 integer digits and 2 fractional
 digits, using BigDecimal and SQL NUMERIC(18,2). USD is the only currency. Account
 codes match `[A-Z0-9_-]{1,40}`, and debit/credit accounts must differ. Idempotency
 keys match `[A-Za-z0-9_-]{1,80}`; reference is nonblank and at most 200 characters.
-Malformed requests return 400; unknown journal IDs return 404.
+Malformed requests, including bodies with more than one JSON value, return 400.
+Unknown journal IDs return 404.
 
 Balances are **debits minus credits**, not spendable balances. After this example,
 CASH is +125.50 and REVENUE is -125.50. Accounts are implicit labels, so an unused

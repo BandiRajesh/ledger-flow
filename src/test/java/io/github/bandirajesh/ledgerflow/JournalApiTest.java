@@ -40,6 +40,13 @@ class JournalApiTest {
         mvc.perform(post("/api/v1/journals").contentType(MediaType.APPLICATION_JSON)
                 .content(payload("same-account", "1").replace("REVENUE", "CASH"))).andExpect(status().isBadRequest());
     }
+    @Test void rejectsTrailingJsonWithoutPostingTheJournal() throws Exception {
+        String journal = payload(UUID.randomUUID().toString(), "1.00");
+        mvc.perform(post("/api/v1/journals").contentType(MediaType.APPLICATION_JSON)
+                .content(journal + " {}")).andExpect(status().isBadRequest());
+        mvc.perform(post("/api/v1/journals").contentType(MediaType.APPLICATION_JSON)
+                .content(journal)).andExpect(status().isCreated());
+    }
     @Test void rejectsInvalidAccount() throws Exception {
         mvc.perform(get("/api/v1/accounts/lowercase/balance")).andExpect(status().isBadRequest());
     }
