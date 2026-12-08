@@ -1,0 +1,28 @@
+package io.github.bandirajesh.ledgerflow;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Pattern;
+import java.net.URI;
+import java.util.UUID;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/api/v1")
+public class JournalController {
+    private final JournalService service;
+    public JournalController(JournalService service) { this.service = service; }
+
+    @PostMapping("/journals")
+    public ResponseEntity<JournalService.Journal> post(@Valid @RequestBody JournalRequest request) {
+        var result = service.post(request);
+        URI location = URI.create("/api/v1/journals/" + result.journal().id());
+        return ResponseEntity.status(result.replayed() ? 200 : 201).location(location)
+                .header("Idempotency-Replayed", Boolean.toString(result.replayed())).body(result.journal());
+    }
+    @GetMapping("/journals/{id}") public JournalService.Journal get(@PathVariable UUID id) { return service.get(id); }
+    @GetMapping("/accounts/{account}/balance")
+    public JournalService.Balance balance(@PathVariable @Pattern(regexp = "[A-Z0-9_-]{1,40}") String account) {
+        return service.balance(account);
+    }
+}
