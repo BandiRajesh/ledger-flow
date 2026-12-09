@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -16,6 +17,7 @@ public class JournalService {
     public record Journal(UUID id, String idempotencyKey, String debitAccount, String creditAccount,
                           BigDecimal amount, String currency, String reference, Instant createdAt) {}
     public record Posting(Journal journal, boolean replayed) {}
+    public record JournalPage(List<Journal> journals, UUID nextCursor) {}
     public record Balance(String account, String currency, BigDecimal debitMinusCredit) {}
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transactions;
@@ -60,6 +62,23 @@ public class JournalService {
     public Journal get(UUID id) {
         return jdbc.query("SELECT * FROM journals WHERE id = ?", this::map, id.toString()).stream().findFirst()
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown journal"));
+    }
+
+    public JournalPage list(int limit, UUID after) {
+        if (limit < 1 || limit > 100) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Limit must be between 1 and 100");
+        }
+
+        String lowerBound = after == null ? "" : after.toString();
+        List<Journal> rows = jdbc.query(
+                "SELECT * FROM journals WHERE id > ? ORDER BY id LIMIT ?",
+                this::map, lowerBound, limit + 1);
+        if (rows.size() <= limit) {
+            return new JournalPage(List.copyOf(rows), null);
+        }
+
+        List<Journal> page = List.copyOf(rows.subList(0, limit));
+        return new JournalPage(page, page.getLast().id());
     }
 
     public Balance balance(String account) {

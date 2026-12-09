@@ -2,8 +2,10 @@ package io.github.bandirajesh.ledgerflow;
 
 import static org.assertj.core.api.Assertions.*;
 import java.math.BigDecimal;
+import java.util.Comparator;
 import java.util.UUID;
 import java.util.concurrent.Executors;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -49,6 +51,24 @@ class JournalTest {
     }
     @Test void unknownJournalReturns404() {
         assertThatThrownBy(() -> service.get(UUID.randomUUID())).hasMessageContaining("404");
+    }
+    @Test void pagesThroughJournalsInIdOrderWithoutRepeatingOrSkippingRecords() {
+        var expected = IntStream.range(0, 4)
+                .mapToObj(i -> service.post(request("journal-" + i, "1.00")).journal())
+                .sorted(Comparator.comparing(journal -> journal.id().toString()))
+                .toList();
+
+        var first = service.list(2, null);
+        assertThat(first.journals()).containsExactlyElementsOf(expected.subList(0, 2));
+        assertThat(first.nextCursor()).isEqualTo(expected.get(1).id());
+
+        var last = service.list(2, first.nextCursor());
+        assertThat(last.journals()).containsExactlyElementsOf(expected.subList(2, 4));
+        assertThat(last.nextCursor()).isNull();
+
+        var empty = service.list(2, expected.getLast().id());
+        assertThat(empty.journals()).isEmpty();
+        assertThat(empty.nextCursor()).isNull();
     }
     @Test void failureOnSecondEntryRollsBackWholePosting() {
         jdbc.execute("ALTER TABLE ledger_entries ADD CONSTRAINT test_reject_credit CHECK (side <> 'CREDIT')");

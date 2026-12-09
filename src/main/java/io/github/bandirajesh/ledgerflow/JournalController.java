@@ -20,6 +20,12 @@ public class JournalController {
         return ResponseEntity.status(result.replayed() ? 200 : 201).location(location)
                 .header("Idempotency-Replayed", Boolean.toString(result.replayed())).body(result.journal());
     }
+    @GetMapping("/journals")
+    public JournalService.JournalPage list(@RequestParam(defaultValue = "50") int limit,
+                                           @RequestParam(required = false) UUID after) {
+        return service.list(limit, after);
+    }
+
     @GetMapping("/journals/{id}") public JournalService.Journal get(@PathVariable UUID id) { return service.get(id); }
     @GetMapping("/accounts/{account}/balance")
     public JournalService.Balance balance(@PathVariable @Pattern(regexp = "[A-Z0-9_-]{1,40}") String account) {

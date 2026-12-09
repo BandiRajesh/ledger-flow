@@ -48,6 +48,24 @@ keys match `[A-Za-z0-9_-]{1,80}`; reference is nonblank and at most 200 characte
 Malformed requests, including bodies with more than one JSON value, return 400.
 Unknown journal IDs return 404.
 
+## List journals
+
+`GET /api/v1/journals` returns a page of journals sorted by ascending journal
+ID. Use `limit` to request 1–100 records per page, with 50 by default. The response
+contains `journals` and `nextCursor`. Pass a non-null `nextCursor` as the `after`
+parameter to start after that journal ID.
+
+```sh
+curl 'http://localhost:8081/api/v1/journals?limit=25'
+```
+
+A null cursor means there were no more journals when the page was read. Each page
+uses the current database contents. Journals posted between requests appear on a
+later page only if their IDs sort after the cursor. Invalid limits or malformed
+cursors return 400.
+
+## Read balances
+
 Balances are **debits minus credits**, not spendable balances. After this example,
 CASH is +125.50 and REVENUE is -125.50. Accounts are implicit labels, so an unused
 account returns 0.00. Negative balances are allowed; normal account-side rules,

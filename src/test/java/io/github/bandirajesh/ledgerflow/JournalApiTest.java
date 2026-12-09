@@ -1,5 +1,6 @@
 package io.github.bandirajesh.ledgerflow;
 
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 import java.util.UUID;
@@ -49,6 +50,20 @@ class JournalApiTest {
     }
     @Test void rejectsInvalidAccount() throws Exception {
         mvc.perform(get("/api/v1/accounts/lowercase/balance")).andExpect(status().isBadRequest());
+    }
+    @Test void listAcceptsAnIdCursorAndReturnsAnEmptyTerminalPage() throws Exception {
+        mvc.perform(get("/api/v1/journals").param("after", "ffffffff-ffff-ffff-ffff-ffffffffffff"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.journals").isEmpty())
+                .andExpect(jsonPath("$.nextCursor").value(nullValue()));
+    }
+    @ParameterizedTest
+    @ValueSource(strings = {"0", "101", "invalid"})
+    void rejectsInvalidPageLimits(String limit) throws Exception {
+        mvc.perform(get("/api/v1/journals").param("limit", limit)).andExpect(status().isBadRequest());
+    }
+    @Test void rejectsAMalformedCursor() throws Exception {
+        mvc.perform(get("/api/v1/journals").param("after", "invalid")).andExpect(status().isBadRequest());
     }
     @Test void balanceForNewAccountIsZero() throws Exception {
         mvc.perform(get("/api/v1/accounts/NEW_ACCOUNT/balance")).andExpect(status().isOk())
