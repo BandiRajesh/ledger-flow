@@ -62,8 +62,10 @@ class JournalApiTest {
     void rejectsInvalidPageLimits(String limit) throws Exception {
         mvc.perform(get("/api/v1/journals").param("limit", limit)).andExpect(status().isBadRequest());
     }
-    @Test void rejectsAMalformedCursor() throws Exception {
-        mvc.perform(get("/api/v1/journals").param("after", "invalid")).andExpect(status().isBadRequest());
+    @ParameterizedTest
+    @ValueSource(strings = {"invalid", "1-1-1-1-1", ""})
+    void rejectsAMalformedCursor(String cursor) throws Exception {
+        mvc.perform(get("/api/v1/journals").param("after", cursor)).andExpect(status().isBadRequest());
     }
     @Test void balanceForNewAccountIsZero() throws Exception {
         mvc.perform(get("/api/v1/accounts/NEW_ACCOUNT/balance")).andExpect(status().isOk())

@@ -10,6 +10,8 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/api/v1")
 public class JournalController {
+    private static final String JOURNAL_CURSOR_PATTERN =
+            "[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}";
     private final JournalService service;
     public JournalController(JournalService service) { this.service = service; }
 
@@ -21,9 +23,10 @@ public class JournalController {
                 .header("Idempotency-Replayed", Boolean.toString(result.replayed())).body(result.journal());
     }
     @GetMapping("/journals")
-    public JournalService.JournalPage list(@RequestParam(defaultValue = "50") int limit,
-                                           @RequestParam(required = false) UUID after) {
-        return service.list(limit, after);
+    public JournalService.JournalPage list(
+            @RequestParam(defaultValue = "50") int limit,
+            @RequestParam(required = false) @Pattern(regexp = JOURNAL_CURSOR_PATTERN) String after) {
+        return service.list(limit, after == null ? null : UUID.fromString(after));
     }
 
     @GetMapping("/journals/{id}") public JournalService.Journal get(@PathVariable UUID id) { return service.get(id); }

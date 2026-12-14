@@ -61,8 +61,9 @@ curl 'http://localhost:8081/api/v1/journals?limit=25'
 
 A null cursor means there were no more journals when the page was read. Each page
 uses the current database contents. Journals posted between requests appear on a
-later page only if their IDs sort after the cursor. Invalid limits or malformed
-cursors return 400.
+later page only if their IDs sort after the cursor. When supplied, `after` must
+be a full hyphenated UUID. Blank or malformed cursors and invalid limits return
+400.
 
 ## Read balances
 
