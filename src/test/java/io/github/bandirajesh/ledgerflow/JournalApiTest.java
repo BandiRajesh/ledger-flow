@@ -71,6 +71,36 @@ class JournalApiTest {
         mvc.perform(get("/api/v1/accounts/NEW_ACCOUNT/balance")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.debitMinusCredit").value(0));
     }
+    @Test void statementReturnsThePostedEntryForAnAccount() throws Exception {
+        String location = mvc.perform(post("/api/v1/journals").contentType(MediaType.APPLICATION_JSON)
+                        .content(payload("statement-api", "12.50").replace("CASH", "STATEMENT_ACCOUNT")))
+                .andExpect(status().isCreated()).andReturn().getResponse().getHeader("Location");
+        String journalId = location.substring(location.lastIndexOf('/') + 1);
+
+        mvc.perform(get("/api/v1/accounts/STATEMENT_ACCOUNT/statement"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.account").value("STATEMENT_ACCOUNT"))
+                .andExpect(jsonPath("$.currency").value("USD"))
+                .andExpect(jsonPath("$.entries.length()").value(1))
+                .andExpect(jsonPath("$.entries[0].journalId").value(journalId))
+                .andExpect(jsonPath("$.entries[0].side").value("DEBIT"))
+                .andExpect(jsonPath("$.entries[0].amount").value(12.50))
+                .andExpect(jsonPath("$.entries[0].reference").value("Invoice"))
+                .andExpect(jsonPath("$.entries[0].createdAt").isString())
+                .andExpect(jsonPath("$.nextCursor").value(nullValue()));
+    }
+    @Test void statementForUnusedAccountIsEmpty() throws Exception {
+        mvc.perform(get("/api/v1/accounts/STATEMENT_UNUSED/statement"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.entries").isEmpty())
+                .andExpect(jsonPath("$.nextCursor").value(nullValue()));
+    }
+    @Test void statementRejectsInvalidAccountLimitAndCursor() throws Exception {
+        mvc.perform(get("/api/v1/accounts/lowercase/statement")).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/v1/accounts/CASH/statement").param("limit", "101")).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/v1/accounts/CASH/statement").param("after", "1-1-1-1-1"))
+                .andExpect(status().isBadRequest());
+    }
     @Test void healthIsAvailable() throws Exception {
         mvc.perform(get("/actuator/health")).andExpect(status().isOk());
     }

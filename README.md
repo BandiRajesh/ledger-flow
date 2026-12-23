@@ -73,6 +73,24 @@ account returns 0.00. Negative balances are allowed; normal account-side rules,
 overdraft policy, chart-of-accounts registration, and multi-currency conversion
 are not implemented.
 
+## Read an account statement
+
+`GET /api/v1/accounts/{account}/statement` returns posted debit and credit
+entries for one account. Each entry contains the journal ID, side, positive
+amount, reference, and posting timestamp. The response identifies the account
+and currency, which is USD.
+
+```sh
+curl 'http://localhost:8081/api/v1/accounts/CASH/statement?limit=25'
+```
+
+Entries are sorted by ascending journal ID. The page size defaults to 50 and
+accepts 1–100. Pass a non-null `nextCursor` as `after` to continue for the same
+account. A null cursor marks the end of the rows visible when the page was read.
+New postings appear on later pages only when their journal IDs sort after the
+cursor. An unused account returns an empty page. Invalid account codes, limits,
+and cursors return 400.
+
 ## Consistency and verification
 
 A Spring transaction inserts the journal and both entry rows together. A unique

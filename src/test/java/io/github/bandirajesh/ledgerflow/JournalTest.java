@@ -6,6 +6,7 @@ import java.util.Comparator;
 import java.util.UUID;
 import java.util.concurrent.Executors;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -69,6 +70,30 @@ class JournalTest {
         var empty = service.list(2, expected.getLast().id());
         assertThat(empty.journals()).isEmpty();
         assertThat(empty.nextCursor()).isNull();
+    }
+    @Test void pagesOnlyTheRequestedAccountsPostedEntries() {
+        var debitRequest = request("statement-debit", "10.25");
+        var debit = service.post(debitRequest).journal();
+        var credit = service.post(new JournalRequest("statement-credit", "BANK", "CASH",
+                new BigDecimal("2.50"), "Refund 42")).journal();
+        service.post(debitRequest);
+        service.post(new JournalRequest("statement-unrelated", "BANK", "REVENUE",
+                new BigDecimal("8.00"), "Unrelated posting"));
+        var expected = Stream.of(
+                        new JournalService.StatementEntry(debit.id(), "DEBIT", debit.amount(),
+                                debit.reference(), debit.createdAt()),
+                        new JournalService.StatementEntry(credit.id(), "CREDIT", credit.amount(),
+                                credit.reference(), credit.createdAt()))
+                .sorted(Comparator.comparing(entry -> entry.journalId().toString()))
+                .toList();
+
+        var first = service.statement("CASH", 1, null);
+        assertThat(first.entries()).containsExactly(expected.getFirst());
+        assertThat(first.nextCursor()).isEqualTo(expected.getFirst().journalId());
+
+        var last = service.statement("CASH", 1, first.nextCursor());
+        assertThat(last.entries()).containsExactly(expected.getLast());
+        assertThat(last.nextCursor()).isNull();
     }
     @Test void failureOnSecondEntryRollsBackWholePosting() {
         jdbc.execute("ALTER TABLE ledger_entries ADD CONSTRAINT test_reject_credit CHECK (side <> 'CREDIT')");

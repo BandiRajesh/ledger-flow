@@ -8,7 +8,7 @@ reliable accounting workflows; ServicePulse focuses on observability.
   rollback and HTTP tests, persistent local H2 database, Java 21 Maven CI.
 - [x] Journal pagination: deterministic ID order, stable cursor, bounded page
   size, and no skipped or duplicated records in tests.
-- [ ] Account statements: paginated debit and credit entries for an account.
+- [x] Account statements: paginated debit and credit entries for an account.
 - [ ] Registered chart of accounts: account type, normal side, closed-account
   policy, and explicit accounting-period rules.
 - [ ] PostgreSQL and versioned Flyway migrations: Testcontainers tests for

@@ -19,6 +19,9 @@ public class JournalService {
     public record Posting(Journal journal, boolean replayed) {}
     public record JournalPage(List<Journal> journals, UUID nextCursor) {}
     public record Balance(String account, String currency, BigDecimal debitMinusCredit) {}
+    public record StatementEntry(UUID journalId, String side, BigDecimal amount,
+                                 String reference, Instant createdAt) {}
+    public record StatementPage(String account, String currency, List<StatementEntry> entries, UUID nextCursor) {}
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transactions;
     private final Clock clock;
@@ -65,10 +68,7 @@ public class JournalService {
     }
 
     public JournalPage list(int limit, UUID after) {
-        if (limit < 1 || limit > 100) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Limit must be between 1 and 100");
-        }
-
+        validatePageLimit(limit);
         String lowerBound = after == null ? "" : after.toString();
         List<Journal> rows = jdbc.query(
                 "SELECT * FROM journals WHERE id > ? ORDER BY id LIMIT ?",
@@ -85,6 +85,34 @@ public class JournalService {
         BigDecimal value = jdbc.queryForObject("SELECT COALESCE(SUM(CASE WHEN side = 'DEBIT' THEN amount ELSE -amount END), 0) FROM ledger_entries WHERE account = ?",
                 BigDecimal.class, account);
         return new Balance(account, "USD", value.setScale(2));
+    }
+
+    public StatementPage statement(String account, int limit, UUID after) {
+        validatePageLimit(limit);
+        String lowerBound = after == null ? "" : after.toString();
+        List<StatementEntry> rows = jdbc.query("""
+                SELECT e.journal_id, e.side, e.amount, j.reference, j.created_at
+                FROM ledger_entries e
+                JOIN journals j ON j.id = e.journal_id
+                WHERE e.account = ? AND e.journal_id > ?
+                ORDER BY e.journal_id
+                LIMIT ?
+                """, (rs, row) -> new StatementEntry(
+                UUID.fromString(rs.getString("journal_id")), rs.getString("side"),
+                rs.getBigDecimal("amount"), rs.getString("reference"), Instant.parse(rs.getString("created_at"))),
+                account, lowerBound, limit + 1);
+        if (rows.size() <= limit) {
+            return new StatementPage(account, "USD", List.copyOf(rows), null);
+        }
+
+        List<StatementEntry> page = List.copyOf(rows.subList(0, limit));
+        return new StatementPage(account, "USD", page, page.getLast().journalId());
+    }
+
+    private static void validatePageLimit(int limit) {
+        if (limit < 1 || limit > 100) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Limit must be between 1 and 100");
+        }
     }
 
     private Journal map(java.sql.ResultSet rs, int row) throws java.sql.SQLException {

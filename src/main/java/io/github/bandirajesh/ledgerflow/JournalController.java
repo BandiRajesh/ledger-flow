@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/api/v1")
 public class JournalController {
+    private static final String ACCOUNT_PATTERN = "[A-Z0-9_-]{1,40}";
     private static final String JOURNAL_CURSOR_PATTERN =
             "[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}";
     private final JournalService service;
@@ -31,7 +32,15 @@ public class JournalController {
 
     @GetMapping("/journals/{id}") public JournalService.Journal get(@PathVariable UUID id) { return service.get(id); }
     @GetMapping("/accounts/{account}/balance")
-    public JournalService.Balance balance(@PathVariable @Pattern(regexp = "[A-Z0-9_-]{1,40}") String account) {
+    public JournalService.Balance balance(@PathVariable @Pattern(regexp = ACCOUNT_PATTERN) String account) {
         return service.balance(account);
+    }
+
+    @GetMapping("/accounts/{account}/statement")
+    public JournalService.StatementPage statement(
+            @PathVariable @Pattern(regexp = ACCOUNT_PATTERN) String account,
+            @RequestParam(defaultValue = "50") int limit,
+            @RequestParam(required = false) @Pattern(regexp = JOURNAL_CURSOR_PATTERN) String after) {
+        return service.statement(account, limit, after == null ? null : UUID.fromString(after));
     }
 }

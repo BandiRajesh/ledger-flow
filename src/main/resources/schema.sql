@@ -15,4 +15,4 @@ CREATE TABLE IF NOT EXISTS ledger_entries (
     amount NUMERIC(18,2) NOT NULL CHECK (amount > 0),
     PRIMARY KEY (journal_id, side)
 );
-CREATE INDEX IF NOT EXISTS idx_entries_account ON ledger_entries(account);
+CREATE INDEX IF NOT EXISTS idx_entries_account_journal ON ledger_entries(account, journal_id);
